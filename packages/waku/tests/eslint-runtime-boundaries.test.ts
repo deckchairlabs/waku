@@ -132,6 +132,7 @@ test('client runtime consumers cannot import server or tooling entry points', as
       'waku/router/server',
       'waku/internals',
       'waku/adapter-builders',
+      'waku/vite',
       'waku/vite-plugins',
       'waku/adapters/node',
     ]) {
@@ -151,6 +152,7 @@ test('client runtime consumers cannot import server or tooling entry points', as
       'router/server.ts',
       'internals.ts',
       'adapter-builders.ts',
+      'vite.ts',
       'vite-plugins.ts',
       'adapters/node.ts',
       'main.react-server.ts',

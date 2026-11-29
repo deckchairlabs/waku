@@ -8,12 +8,14 @@ import { pathToFileURL } from 'node:url';
 import { getPluginApi } from '@vitejs/plugin-rsc';
 import pc from 'picocolors';
 import type { Plugin, Rollup } from 'vite';
+import { loadEnv } from 'vite';
 import { setAllEnv } from '../env.js';
 import { createProgressLogger } from '../utils-build/progress-logger.js';
 import { pruneBuildOutput } from '../utils-build/prune-build.js';
 import { joinPath } from '../utils-isomorphic/path.js';
 import { startPreviewServer as startPreviewServerFromCli } from '../vite-rsc/preview.js';
 import type { PreviewServer } from '../vite-rsc/preview.js';
+import { runPreviewServer } from '../vite-rsc/run-preview-server.js';
 
 const resolveModuleId = (moduleId: string, rootDir: string) => {
   if (moduleId.startsWith('file://')) {
@@ -73,12 +75,29 @@ export function staticBuildPlugin({
         const entry: typeof import('../vite-entries/entry.server.js') =
           await import(pathToFileURL(entryPath).href);
         const serverEntry = entry.unstable_serverEntry;
-        setAllEnv(process.env);
+        const loadedEnv =
+          viteConfig.envDir === false
+            ? {}
+            : loadEnv(
+                viteConfig.mode,
+                viteConfig.envDir || viteConfig.root,
+                '',
+              );
+        setAllEnv({ ...loadedEnv, ...process.env });
         let build = serverEntry.build;
         for (const enhancer of serverEntry.buildEnhancers || []) {
           const mod = await import(resolveModuleId(enhancer, rootDir));
           build = await mod.default(build);
         }
+        const configFile = viteConfig.configFile;
+        const resolvedStartPreviewServer = configFile
+          ? () =>
+              runPreviewServer({
+                configFile,
+                root: viteConfig.root,
+                mode: viteConfig.mode,
+              })
+          : startPreviewServer;
         const prunableFiles = new Set<string>();
         await build(
           {
@@ -86,7 +105,7 @@ export function staticBuildPlugin({
             unstable_registerPrunableFile: (srcPath) => {
               prunableFiles.add(srcPath);
             },
-            unstable_startPreviewServer: startPreviewServer,
+            unstable_startPreviewServer: resolvedStartPreviewServer,
           },
           serverEntry.buildOptions || {},
         );

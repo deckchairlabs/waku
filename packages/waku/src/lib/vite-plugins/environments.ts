@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Plugin, RunnableDevEnvironment, UserConfig } from 'vite';
-import { mergeConfig } from 'vite';
+import { loadEnv, mergeConfig } from 'vite';
 import type { Config } from '../../config.js';
 import {
   DIST_PUBLIC,
@@ -14,23 +14,44 @@ import {
 const PKG_NAME = 'waku';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
+const loadDotEnvForVite = (
+  mode: string,
+  envDir: string | false | undefined,
+  root: string,
+): Record<string, string> => {
+  if (envDir === false) {
+    return {};
+  }
+  const resolvedEnvDir = envDir ? path.resolve(root, envDir) : root;
+  return loadEnv(mode, resolvedEnvDir, '');
+};
+
 export function environmentsPlugin(config: Required<Config>): Plugin {
   return {
     name: 'waku:vite-plugins:environments',
-    async config(_config) {
+    async config(userConfig, env) {
+      const root = userConfig.root
+        ? path.resolve(userConfig.root)
+        : process.cwd();
+      const mergedEnv: Record<string, string | undefined> = {
+        ...loadDotEnvForVite(env.mode, userConfig.envDir, root),
+        ...process.env,
+      };
+      const nodeEnv =
+        process.env.NODE_ENV ??
+        (env.command === 'build' ? 'production' : 'development');
       let viteRscConfig: UserConfig = {
-        base: config.basePath,
+        ...(userConfig.base === undefined ? { base: config.basePath } : {}),
         define: {
-          'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV),
+          'process.env.NODE_ENV': JSON.stringify(nodeEnv),
           'import.meta.env.WAKU_CONFIG_BASE_PATH': JSON.stringify(
             config.basePath,
           ),
           'import.meta.env.WAKU_CONFIG_RSC_BASE': JSON.stringify(
             config.rscBase,
           ),
-          // CLI has loaded dotenv already at this point
           ...Object.fromEntries(
-            Object.entries(process.env).flatMap(([k, v]) =>
+            Object.entries(mergedEnv).flatMap(([k, v]) =>
               k.startsWith('WAKU_PUBLIC_')
                 ? [
                     [`import.meta.env.${k}`, JSON.stringify(v)],
@@ -143,6 +164,11 @@ export function environmentsPlugin(config: Required<Config>): Plugin {
       const entryId = (
         environment.config.build.rolldownOptions.input as { index: string }
       ).index;
+      const loadedEnv = loadDotEnvForVite(
+        server.config.mode,
+        server.config.envDir,
+        server.config.root,
+      );
       return () => {
         server.middlewares.use(async (req, res, next) => {
           try {
@@ -151,13 +177,52 @@ export function environmentsPlugin(config: Required<Config>): Plugin {
             const mod: typeof import('../vite-entries/entry.server.js') =
               await environment.runner.import(entryId);
             await getRequestListener((req, ...args) =>
-              mod.INTERNAL_runFetch(process.env, req, ...args),
+              mod.INTERNAL_runFetch(
+                { ...loadedEnv, ...process.env },
+                req,
+                ...args,
+              ),
             )(req, res);
           } catch (e) {
             next(e);
           }
         });
       };
+    },
+    async configurePreviewServer(server) {
+      if (config.unstable_adapter !== 'waku/adapters/node') {
+        return;
+      }
+      const { getRequestListener } = await import('@hono/node-server');
+      const entryPath = path.resolve(
+        server.config.root,
+        config.distDir,
+        DIST_SERVER,
+        'index.js',
+      );
+      const loadedEnv = loadDotEnvForVite(
+        server.config.mode,
+        server.config.envDir,
+        server.config.root,
+      );
+      let modPromise:
+        Promise<typeof import('../vite-entries/entry.server.js')> | undefined;
+      server.middlewares.use(async (req, res, next) => {
+        try {
+          req.url = req.originalUrl;
+          modPromise ??= import(pathToFileURL(entryPath).href);
+          const mod = await modPromise;
+          await getRequestListener((req, ...args) =>
+            mod.INTERNAL_runFetch(
+              { ...loadedEnv, ...process.env },
+              req,
+              ...args,
+            ),
+          )(req, res);
+        } catch (e) {
+          next(e);
+        }
+      });
     },
   };
 }

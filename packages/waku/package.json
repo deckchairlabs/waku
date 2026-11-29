@@ -45,6 +45,10 @@
       "types": "./dist/internals.d.ts",
       "default": "./dist/internals.js"
     },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
     "./vite-plugins": {
       "types": "./dist/vite-plugins.d.ts",
       "default": "./dist/vite-plugins.js"

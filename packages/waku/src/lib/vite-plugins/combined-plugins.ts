@@ -41,7 +41,10 @@ const excludeOverriddenPlugins = (
     return !hasPluginName(config.vite?.plugins, plugin.name);
   });
 
-export function combinedPlugins(config: Required<Config>): PluginOption {
+export function combinedPlugins(
+  config: Required<Config>,
+  options?: { react?: boolean },
+): PluginOption {
   const ourPlugins = [
     allowServerPlugin(), // apply `allowServer` DCE before "use client" transform
     rsc({
@@ -62,7 +65,8 @@ export function combinedPlugins(config: Required<Config>): PluginOption {
     buildMetadataPlugin(config),
     staticBuildPlugin({
       ...config,
-      startPreviewServer: () => runPreviewServer(combinedPlugins(config)),
+      startPreviewServer: () =>
+        runPreviewServer(combinedPlugins(config, options)),
     }),
     privateDirPlugin(config),
     htmlShellPlugin(),
@@ -70,7 +74,7 @@ export function combinedPlugins(config: Required<Config>): PluginOption {
     fsRouterTypegenPlugin({ srcDir: config.srcDir }),
   ];
   return [
-    extraPlugins(config),
+    extraPlugins(config, options),
     ...excludeOverriddenPlugins(config, ourPlugins),
   ];
 }

@@ -45,10 +45,11 @@ export function htmlShellPlugin(): Plugin {
       if (id === '\0virtual:vite-rsc-waku/html-shell') {
         let html = `<html><body></body></html>`;
         if (this.environment.mode === 'dev') {
-          if (fs.existsSync('index.html')) {
+          const indexHtmlPath = path.resolve(server!.config.root, 'index.html');
+          if (fs.existsSync(indexHtmlPath)) {
             // TODO: inline script not invalidated properly?
-            this.addWatchFile(path.resolve('index.html'));
-            html = fs.readFileSync('index.html', 'utf-8');
+            this.addWatchFile(indexHtmlPath);
+            html = fs.readFileSync(indexHtmlPath, 'utf-8');
             html = await server!.transformIndexHtml('/', html);
           }
         } else {

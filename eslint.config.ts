@@ -37,8 +37,8 @@ const clientFiles = [
 ];
 
 const serverEntryImportPatterns = [
-  '^waku/(?:server|minimal/server|router/server|internals|adapter-builders|vite-plugins|adapters/[^?#]+)(?:[?#].*)?$',
-  String.raw`^\..*/(?:server|internals|adapter-builders|vite-plugins|main\.react-server)(?:\.[jt]sx?)?(?:[?#].*)?$`,
+  '^waku/(?:server|minimal/server|router/server|internals|adapter-builders|vite|vite-plugins|adapters/[^?#]+)(?:[?#].*)?$',
+  String.raw`^\..*/(?:server|internals|adapter-builders|vite|vite-plugins|main\.react-server)(?:\.[jt]sx?)?(?:[?#].*)?$`,
   String.raw`^\..*/adapters/`,
 ];
 
